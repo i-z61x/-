@@ -57,6 +57,16 @@
   .mode.final:hover{box-shadow:0 12px 30px rgba(37,99,235,.5)}
   .mode.final .ribbon{font-size:11px;background:#facc15;color:#7c2d12;font-weight:800;border-radius:999px;padding:2px 10px}
 
+  /* بطاقات اختيار المادة */
+  .subj{position:relative}
+  .subj.bio:hover{border-color:#16a34a}
+  .subj.locked{cursor:not-allowed;opacity:.7;background:#f1f5f9;border-style:dashed}
+  .subj.locked:hover{transform:none;box-shadow:none}
+  .subj .s-badge{font-size:12px;font-weight:800;border-radius:999px;padding:3px 12px;margin-top:6px}
+  .subj.bio .s-badge{background:#dcfce7;color:#15803d}
+  .subj.locked .s-badge{background:#fee2e2;color:#b91c1c}
+  .subj .lockico{position:absolute;top:12px;left:14px;font-size:20px;opacity:.6}
+
   .btn{cursor:pointer;border:none;border-radius:14px;font-weight:700;font-family:inherit;
     transition:transform .12s ease,box-shadow .2s ease,background .2s}
   .btn:active{transform:scale(.97)}
@@ -95,6 +105,7 @@
   .opt-text .frac,.q-text .frac{font-size:.96em}
   .q-fig{margin-top:14px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px;display:flex;justify-content:center}
   .q-fig svg{max-width:300px;width:100%;height:auto}
+  .q-fig img{max-width:320px;width:100%;height:auto;border-radius:8px}
   .opts{margin-top:14px;display:flex;flex-direction:column;gap:10px}
   .opt{display:flex;align-items:center;gap:12px;cursor:pointer;border:2px solid var(--line);border-radius:12px;
     padding:12px 14px;transition:border-color .15s,background .15s;background:var(--soft);font-size:17px}
@@ -148,11 +159,36 @@
 <body>
 <div class="wrap">
 
-  <!-- ===== الصفحة الرئيسية ===== -->
-  <section id="home">
+  <!-- ===== شاشة اختيار المادة ===== -->
+  <section id="subjects">
     <div class="hero">
-      <div class="icon">📐</div>
-      <h1>مراجعة اختبار الرياضيات</h1>
+      <div class="icon">📚</div>
+      <h1>منصة المراجعة</h1>
+      <p>اختر المادة لبدء المراجعة</p>
+      <div class="modes">
+        <div class="mode subj locked" onclick="lockedMsg()">
+          <span class="lockico">🔒</span>
+          <div class="m-emoji">📐</div>
+          <div class="m-name">اختبار الرياضيات</div>
+          <div class="m-desc">انتهى — لم يعد متاحًا</div>
+          <div class="s-badge">انتهى الاختبار</div>
+        </div>
+        <div class="mode subj bio" onclick="chooseSubject('bio')">
+          <div class="m-emoji">🧬</div>
+          <div class="m-name">اختبار الأحياء</div>
+          <div class="m-desc">متاح الآن — ابدأ المراجعة</div>
+          <div class="s-badge">متاح</div>
+        </div>
+      </div>
+      <p id="lockedNote" style="font-size:13px;margin-top:16px;color:var(--red);min-height:18px"></p>
+    </div>
+  </section>
+
+  <!-- ===== الصفحة الرئيسية (اختيار المستوى) ===== -->
+  <section id="home" style="display:none">
+    <div class="hero">
+      <div class="icon">🧬</div>
+      <h1 id="homeTitle">مراجعة اختبار الأحياء</h1>
       <p>اختر مستوى التحدي وابدأ — كل اختبار <b>40 سؤالًا</b> تُسحب عشوائيًا في كل محاولة</p>
       <p class="meta" id="homeMeta"></p>
 
@@ -185,6 +221,7 @@
       </div>
 
       <p style="font-size:13px;margin-top:18px;color:var(--muted)">يتم خلط الأسئلة والخيارات عشوائيًا (Fisher–Yates) في كل مرة</p>
+      <div style="margin-top:14px"><button class="btn btn-ghost" onclick="backToSubjects()">← تغيير المادة</button></div>
     </div>
   </section>
 
@@ -601,12 +638,116 @@ function shuffle(arr){
   return a;
 }
 
-document.getElementById("homeMeta").textContent =
-  "بنك الأسئلة: " + BANK.length + " سؤالًا في 4 أبواب • كل محاولة " + QCOUNT + " سؤالًا";
+/* ============================================================
+   بنك أسئلة الأحياء — مستخرج من أسئلة التقويم والاختبارات المقننة
+   (الإجابات الصحيحة وفق منهج الأحياء، ثاني ثانوي - مسارات)
+   ============================================================ */
+const BIO_FIG = {};
+BIO_FIG["p1bone"]='<img alt="" src="data:image/jpeg;base64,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LsYvLJ9gTjP4GuGasdVJ3ZNYp8iOETPTOeg7VraHcu22JY42LMWUnswU9KwLGQOitiTEY3BlOd3qK29GmjF7EGXf5hBjPvzz+WahGklodPpschuIROQZI4yzYOfmPH+Na4rOsOb+f2jT+ZrSr0KKtE8+o7yCiiitTMKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigChqibYluVGXi647qev8Aj+FcX8RY91tYTApgSEc9SSOP5V6CyhlKsMgjBFcV4tt1ufDkiyKzNATgdsqcc/hXLiI9Tpw8tTl9OBUo5YhsbVUfdJrodBKrqinIaRlO9c52nHb8q5jTnmeN1AVV28ENg5rotOdkvbVztfBC7kPOTwf51xrc7JrRnY2HF/cf9c0/m1aVZtgMX0oJJ/dLye/JrSr0qXwnm1PiCiiitCAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKAENc5rtu0ljqcK7idrMFA+9len510lZV4pN5OoAO+JTjOPUVjWV4mlJ2keT6OQr+WIiNqHknjntXRwCORIHb90VkVgVPXH9K560AhmlVXYiF2XGck4Nb1tGpgcxquw4zz7c8dq889OR3djxfHgjMXQ+x/wDr1pVlWzgXluRjDowH6H+latejR+E8ypuFFFFamYUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABWbfr/pins8RX8j/APXrSrO1Pi5tT7sP0H+FZ1fhLp/EeTXYFtrt4mxFxcNjB4AJ61rRIYYWk+VXYYcgnBJ6cVl6+Ei8SahGY8oJNxUnJ5wc1sQOqW4ySzMu0N7/AErzXuemtkdhprfudMYewP8A3ya6CuY0JgdL09lXAVwP1xXT130H7p59b4gooorcxCiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKoan/rrX/eP8qv1Q1L/W2/8AvH+VRU+FlQ+I8q8XEw+LLhywx8rEN6bQK0bRw1sSG25PGO/f+VY/jy4WLxXMqqowiEjI5471WtNZEKkYTBOeWrzpRdz1oQlKKsj0vQjjSLY4ACy8Aem+upFcL4NmEvhlXXdxK3JOc/NXciuzD7HnYhWkLRRRXQYBRRRQAUUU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">';
+BIO_FIG["p1elbow"]='<img alt="" src="data:image/jpeg;base64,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">';
+/*FIG-INJECT*/
+const BIO_BANK = [
+{ch:"الجهاز الهيكلي والعضلي",num:1,q:"أيّ المصطلحات الآتية غير متطابقة؟",
+ opts:[{t:"الجمجمة – الدرزات"},{t:"الرسغ – المفصل المحوري",c:true},{t:"الكتف – المفصل الكروي"},{t:"الركبة – المفصل الرزي"}]},
+{ch:"الجهاز الهيكلي والعضلي",num:2,q:"ماذا تُسمى الخلايا التي تتخلص من الأنسجة العظمية؟",
+ opts:[{t:"العظمية البانية"},{t:"العظمية"},{t:"العظمية الهادمة",c:true},{t:"العظمية الإنزيمية المحللة"}]},
+{ch:"الجهاز الهيكلي والعضلي",num:3,q:"أيّ مما يأتي لا يُعد وظيفة للعظم؟",
+ opts:[{t:"إنتاج فيتامين د",c:true},{t:"الدعم الداخلي"},{t:"حماية الأعضاء الداخلية"},{t:"تخزين الكالسيوم"}]},
+{ch:"الجهاز الهيكلي والعضلي",num:4,q:"أيّ مما يأتي لا يُعد جزءًا من الهيكل المحوري؟",
+ opts:[{t:"الجمجمة"},{t:"الأضلاع"},{t:"عظم الورك",c:true},{t:"العمود الفقري"}]},
+{ch:"الجهاز الهيكلي والعضلي",num:5,q:"ما الذي يحتاج إلى ATP؟",
+ opts:[{t:"انقباض العضلات"},{t:"انبساط العضلات"},{t:"انقباض العضلات وانبساطها",c:true},{t:"لا انقباض العضلات ولا انبساطها"}]},
+{ch:"الجهاز الهيكلي والعضلي",num:6,q:"من خصائص الألياف العضلية السريعة الانقباض أنها:",
+ opts:[{t:"تحتوي ميوغلوبين أكثر من الألياف البطيئة الانقباض"},{t:"مقاومة للإعياء"},{t:"تحتوي ميتوكوندريا أقل من الألياف البطيئة الانقباض",c:true},{t:"تحتاج إلى كميات كبيرة من الأكسجين"}]},
+{ch:"الجهاز الهيكلي والعضلي",num:7,q:"ما نوع العظام التي تُصنّف على أنها عظام غير منتظمة؟",
+ opts:[{t:"الساق"},{t:"الجمجمة"},{t:"الفقرات",c:true},{t:"الرسغ"}]},
+{ch:"الجهاز الهيكلي والعضلي",num:8,q:"ماذا يحدث للعضلات الهيكلية عندما تتحرك ألياف الأكتين في اتجاه منتصف القطعة العضلية؟",
+ opts:[{t:"تنقبض",c:true},{t:"تنمو"},{t:"تنبسط"},{t:"تتمدد"}]},
+{ch:"الجهاز الهيكلي والعضلي",num:9,q:"أين تُخزن الدهون في العظام؟",
+ opts:[{t:"العظم المتراص"},{t:"الخلايا العظمية"},{t:"النخاع الأحمر"},{t:"النخاع الأصفر",c:true}]},
+{ch:"الجهاز الهيكلي والعضلي",num:10,q:"ما خصائص الجزء المشار إليه بالسهم في الصورة؟",fig:BIO_FIG["p1bone"],
+ opts:[{t:"لا يحوي خلايا حية"},{t:"يحوي نخاعًا عظميًا",c:true},{t:"يُعد النوع الوحيد من النسيج العظمي في العظام الطويلة"},{t:"يتكون من أنظمة ووحدات العظم المتداخلة"}]},
+{ch:"الجهاز الهيكلي والعضلي",num:11,q:"أيّ مما يأتي يتضمن نوع المفصل في الصورة؟",fig:BIO_FIG["p1elbow"],
+ opts:[{t:"الورك"},{t:"الفقرات"},{t:"المرفق",c:true},{t:"الجمجمة"}]},
+{ch:"الجهاز العصبي",num:12,q:"ما المسار الصحيح للسيال العصبي في حالة رد الفعل المنعكس؟",
+ opts:[{t:"خلية عصبية حركية ← خلية عصبية بينية ← خلية عصبية حسية"},{t:"خلية عصبية بينية ← خلية عصبية حسية ← خلية عصبية حركية"},{t:"خلية عصبية حسية ← خلية عصبية بينية ← خلية عصبية حركية",c:true},{t:"خلية عصبية حركية ← خلية عصبية حسية ← خلية عصبية بينية"}]},
+{ch:"الجهاز العصبي",num:13,q:"ما الذي يُعد من خصائص الجهاز العصبي السمبثاوي (الودي)؟",
+ opts:[{t:"يحفز الهضم"},{t:"يوسع القصبات الهوائية",c:true},{t:"يبطئ معدل ضربات القلب"},{t:"يحلل الجلوكوز إلى جلايكوجين"}]},
+{ch:"الجهاز العصبي",num:14,q:"ما الذي يقلل من نشاط الدماغ؟",
+ opts:[{t:"النيكوتين"},{t:"الكوكايين"},{t:"الأدرينالين"},{t:"الكحول",c:true}]},
+{ch:"الجهاز العصبي",num:15,q:"أيّ العمليات الآتية تحدث أولًا في الخلية العصبية عندما يصل جهد الراحة إلى عتبة التنبيه؟",
+ opts:[{t:"تفتح البوابات البوتاسيومية فيغادر البوتاسيوم الخلية"},{t:"تقل ثنائية القطبية في التشابك العصبي"},{t:"تنتقل أيونات الصوديوم إلى داخل الخلية العصبية",c:true},{t:"تصبح الخلية مشحونة بشحنة سالبة"}]},
+{ch:"الدوران والتنفس",num:16,q:"إذا أُصيب شخص فصيلة دمه A في حادث وطُلب نقل دم إليه، فما فصيلة الدم التي يمكن أن تُنقل إليه؟",
+ opts:[{t:"فصيلة A فقط"},{t:"فصيلة A أو O",c:true},{t:"فصيلة AB فقط"},{t:"فصيلة O فقط"}]},
+{ch:"الدوران والتنفس",num:17,q:"ما الجزء الذي يتحرك إلى أسفل عندما تنقبض عضلاته أثناء الشهيق؟",
+ opts:[{t:"القصبة الهوائية"},{t:"الحجاب الحاجز",c:true},{t:"البلعوم"},{t:"الأضلاع"}]},
+{ch:"الدوران والتنفس",num:18,q:"ما العملية التي تتم داخل خلايا الأنسجة في الجسم؟",
+ opts:[{t:"الترشيح"},{t:"التنفس الخارجي"},{t:"التنفس الخلوي",c:true},{t:"التنفس الداخلي"}]},
+{ch:"الدوران والتنفس",num:19,q:"ما العملية التي تؤدي إلى ارتفاع الحجاب الحاجز إلى أعلى؟",
+ opts:[{t:"التنفس الخلوي"},{t:"الزفير",c:true},{t:"الشهيق"},{t:"التنفس الداخلي"}]},
+{ch:"الدوران والتنفس",num:20,q:"ما الغاز الذي تحتاج إليه جميع الخلايا؟",
+ opts:[{t:"الكبريت"},{t:"الهيدروجين"},{t:"ثاني أكسيد الكربون"},{t:"الأكسجين",c:true}]},
+{ch:"الجهاز الإخراجي",num:21,q:"ما عدد مرات التنفس تقريبًا التي يقوم بها الشخص في اليوم الواحد إذا تنفّس 12 مرة في الدقيقة؟",
+ opts:[{t:"1000"},{t:"10,000"},{t:"17,000",c:true},{t:"1,000,000"}]},
+{ch:"الجهاز الإخراجي",num:22,q:"ما العملية الكلوية التي تعيد السكر إلى الدم؟",
+ opts:[{t:"الإخراج"},{t:"الترشيح"},{t:"إعادة الامتصاص",c:true},{t:"الزفير"}]},
+{ch:"الجهاز الإخراجي",num:23,q:"أيّ مما يأتي يحدث للجلوكوز في الكلية؟",
+ opts:[{t:"يُعاد امتصاصه إلى الدم",c:true},{t:"يُرشَّح من الدم بشكل دائم"},{t:"يُعالَج في الكلية مثل أيون الكربونات"},{t:"يُعالَج في الكلية مثل اليوريا"}]},
+{ch:"الجهاز الإخراجي",num:24,q:"فسِّر لماذا لا يتم التخلص من البروتين في البول عبر الوحدة الكلوية؟",
+ opts:[{t:"الأنبوب الجامع صغير جدًا"},{t:"ترشيح البروتين غير ممكن لكبر حجمه",c:true},{t:"البروتينات لا تدخل الوحدة الكلوية أبدًا"},{t:"يُعاد امتصاص البروتين عبر الوحدة الكلوية"}]},
+{ch:"الجهاز الهضمي",num:25,q:"ماذا يحدث في المعدة؟",
+ opts:[{t:"هضم جزيئات الدهون الكبيرة وتحويلها إلى جزيئات صغيرة"},{t:"تحلُّل البروتينات",c:true},{t:"تحلُّل النشا إلى جزيئات سكر صغيرة"},{t:"يُمرَّر الأنسولين ليُستعمل في الأمعاء الدقيقة"}]},
+{ch:"الغدد الصماء",num:26,q:"أيّ أزواج الهرمونات الآتية تؤثر تأثيرًا متعاكسًا في عملها؟",
+ opts:[{t:"الكالسيتونين والهرمون الجار درقي",c:true},{t:"الإبينفرين والنورإبينفرين"},{t:"هرمون النمو والكورتيزول"},{t:"الألدوستيرون والكورتيزول"}]},
+{ch:"الغدد الصماء",num:27,q:"أيّ الغدد الآتية تفرز الهرمون الرئيس المسؤول عن عمليات الأيض في جسم الإنسان؟",
+ opts:[{t:"الغدة النخامية"},{t:"الغدة الجار درقية"},{t:"الغدة الدرقية",c:true},{t:"الغدة الكظرية"}]},
+{ch:"الغدد الصماء",num:28,q:"ما الدور الذي تؤديه الهرمونات في الجسم؟",
+ opts:[{t:"تعمل كمحفز حيوي للتفاعلات"},{t:"تبدّل الغدد مكانها مع الزمن"},{t:"تهضم البروتينات في المعدة"},{t:"تنظم العديد من وظائف الجسم",c:true}]},
+{ch:"الغدد الصماء",num:29,q:"عند ارتفاع مستوى السكر في الدم فإن البنكرياس يفرز:",
+ opts:[{t:"الجلوكاجون"},{t:"الأنسولين",c:true},{t:"الأنسولين والجلوكاجون معًا"},{t:"لا الأنسولين ولا الجلوكاجون"}]},
+{ch:"الغدد الصماء",num:30,q:"أيّ الهرمونات الآتية مسؤول عن استجابة المواجهة أو الهروب؟",
+ opts:[{t:"الكالسيتونين"},{t:"الجلوكاجون"},{t:"الإبينفرين (الأدرينالين)",c:true},{t:"الثيروكسين"}]},
+{ch:"الغدد الصماء",num:31,q:"جميع العبارات الآتية صحيحة فيما يتعلق بالهرمونات الستيرويدية ما عدا:",
+ opts:[{t:"تنتشر خلال الغشاء البلازمي للخلية الهدف"},{t:"تدخل إلى النواة"},{t:"تحفز جزيئات في المادة الوراثية لبناء بروتينات محددة"},{t:"تنشط إنزيمات موجودة داخل الغشاء البلازمي",c:true}]},
+{ch:"الجهاز الهضمي",num:32,q:"تتحلل الكربوهيدرات المعقدة في الجهاز الهضمي إلى:",
+ opts:[{t:"أحماض أمينية"},{t:"أحماض دهنية"},{t:"سكريات بسيطة",c:true},{t:"نشا"}]}
+];
+
+/* ===== المواد ===== */
+let activeBank = BIO_BANK, activeSubject = "bio";
+const SUBJECTS = {
+  math:{name:"الرياضيات", emoji:"📐", bank:BANK, locked:true},
+  bio:{name:"الأحياء",   emoji:"🧬", bank:BIO_BANK, locked:false}
+};
+
+function lockedMsg(){
+  document.getElementById("lockedNote").textContent = "اختبار الرياضيات انتهى ولم يعد متاحًا.";
+}
+function chooseSubject(s){
+  const sub = SUBJECTS[s];
+  if(sub.locked){ lockedMsg(); return; }
+  activeSubject = s; activeBank = sub.bank;
+  document.getElementById("homeTitle").textContent = "مراجعة اختبار " + sub.name;
+  document.querySelector("#home .icon").textContent = sub.emoji;
+  document.getElementById("homeMeta").textContent =
+    "بنك الأسئلة: " + activeBank.length + " سؤالًا • كل محاولة " + Math.min(QCOUNT,activeBank.length) + " سؤالًا";
+  document.getElementById("subjects").style.display = "none";
+  document.getElementById("home").style.display = "flex";
+  window.scrollTo({top:0,behavior:"smooth"});
+}
+function backToSubjects(){
+  stopTimer();
+  document.getElementById("home").style.display = "none";
+  document.getElementById("quiz").style.display = "none";
+  document.getElementById("subjects").style.display = "flex";
+  document.getElementById("lockedNote").textContent = "";
+  window.scrollTo({top:0,behavior:"smooth"});
+}
 
 function startReview(m){
+  if(!activeBank.length){ alert("لا توجد أسئلة في هذه المادة بعد."); return; }
   mode = m; graded = false; wrongOnly = false;
-  current = shuffle(BANK).slice(0, Math.min(QCOUNT, BANK.length)).map(q=>({
+  current = shuffle(activeBank).slice(0, Math.min(QCOUNT, activeBank.length)).map(q=>({
     ch:q.ch, num:q.num, q:q.q, opts:shuffle(q.opts).map(o=>({t:o.t, c:!!o.c}))
   }));
   renderQuestions();
